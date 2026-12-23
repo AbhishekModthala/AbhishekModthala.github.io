@@ -275,12 +275,12 @@ const me = document.querySelector('.me'), picture = new Image(); picture.src = m
 const face = new THREE.Texture(picture); face.flipY = false; face.generateMipmaps = true; face.minFilter = THREE.LinearMipmapLinearFilter; face.anisotropy = 8; face.needsUpdate = true;
 
 /* ---------- threads ---------- */
-const U = { uA: { value: 0 }, uB: { value: 0 }, uM: { value: 0 }, uT: { value: 0 }, uPx: { value: 0 }, uAsp: { value: 1 }, uD: { value: 14 }, uPhoto: { value: 1 }, uDeep: { value: 0 }, uWeave: { value: 0 },
+const U = { uA: { value: 0 }, uB: { value: 0 }, uM: { value: 0 }, uT: { value: 0 }, uPx: { value: 0 }, uAsp: { value: 1 }, uD: { value: 14 }, uPhoto: { value: 1 }, uDeep: { value: 0 }, uGo: { value: 0 }, uWeave: { value: 0 },
   uPay: { value: -1 }, uL: { value: [0, 1, 2, 3, 4].map(() => new THREE.Vector4()) }, uGain: { value: 1 }, uHue: { value: 0 }, uAmp: { value: 1 }, uBloom: { value: 0 }, uLens: { value: new THREE.Vector3(.5, .5, 0) }, uWave: { value: new THREE.Vector4(0, 0, 0, 0) }, uShade: { value: new THREE.Vector3(0, 0, 0) }, uRel: { value: relief }, uFace: { value: face } };
 const THREAD_V = `
 #define TAU 6.28318531
 attribute vec4 aT;
-uniform int uA,uB; uniform float uM,uT,uPx,uAsp,uD,uAmp,uWeave,uBloom,uHue,uDeep; uniform vec4 uWave,uL[5]; uniform vec3 uShade; uniform sampler2D uRel;
+uniform int uA,uB; uniform float uM,uT,uPx,uAsp,uD,uAmp,uWeave,uBloom,uHue,uDeep,uGo; uniform vec4 uWave,uL[5]; uniform vec3 uShade; uniform sampler2D uRel;
 varying vec2 vUv; varying vec4 vK; varying vec4 vP; varying vec3 vC;
 float h1(float n){ return fract(sin(n*12.9898)*43758.5453); }
 float ball(vec2 p,vec3 c){ float d=c.z*c.z-dot(p-c.xy,p-c.xy); return d>0.?sqrt(d):-1.; }
@@ -306,7 +306,7 @@ vec3 swirl(vec3 p,float s){ return vec3(sin(p.y*1.1+uT*.3+s)+cos(p.z*1.3-s),sin(
 void main(){
   float r=aT.x,u=aT.y,s=aT.z,k=aT.w, d1=h1(k+1.), v=r+s*.52/${ROWS}.;
   const float DU=1./${SEG}.;
-  float lag=mix(r,d1,uA==0||uB==0?.15:.1)*.42+abs(u-.5)*.2, m=uA==uB?0.:smoothstep(0.,1.,clamp((uM*1.52-lag)/.9,0.,1.));
+  float lag=mix(r,d1,uA==0||uB==0?.15:.1)*.42+abs(u-.5)*.2, m=uA==uB?0.:smoothstep(0.,1.,clamp((uM*1.52-lag)/.9,0.,1.)); if(uGo>.5) m=smoothstep(0.,1.,clamp((uM*1.17-mix(1.-r,d1,.12)*.5-abs(u-.5)*.1)/.62,0.,1.));
   vec4 a0=form(uA,r,u,v,k), a1=form(uA,r,u+DU,v,k); vec3 p=a0.xyz, q=a1.xyz; float al=a0.w;
   if(uA!=uB){ vec4 b0=form(uB,r,u,v,k), b1=form(uB,r,u+DU,v,k); float mid=4.*m*(1.-m); p=mix(p,b0.xyz,m); q=mix(q,b1.xyz,m); al=mix(al,b0.w,m); float sw=uA==0||uB==0?r*2.6+d1*.3:r*2.6+d1*.16; p+=swirl(p,sw)*mid*uAmp; q+=swirl(q,sw)*mid*uAmp; }
   float wP=uA==uB?(uA==0?1.:0.):((uA==0?1.-m:0.)+(uB==0?m:0.));
@@ -326,7 +326,7 @@ void main(){
   vK=vec4(s,wP,al*shade,near); vUv=vec2(u,v); vP=vec4(u,d1,h1(k+31.),m); gl_Position=cp;
 }`;
 const THREAD_F = `
-uniform sampler2D uFace,uRel; uniform float uPhoto,uGain,uBloom,uPay,uT; uniform vec3 uLens; uniform vec4 uWave;
+uniform sampler2D uFace,uRel; uniform float uPhoto,uGain,uBloom,uPay,uT,uGo; uniform vec3 uLens; uniform vec4 uWave;
 varying vec2 vUv; varying vec4 vK; varying vec4 vP; varying vec3 vC;
 void main(){
   float s=abs(vK.x), wP=vK.y, core=exp(-s*s*5.5)*(1.-smoothstep(.8,1.,s));
@@ -337,18 +337,18 @@ void main(){
   if(wP>.002){
     vec4 t=texture2D(uFace,vUv); float l=dot(t.rgb,vec3(.3,.59,.11)), aa=max(fwidth(vK.x),.02);
     float h=.05+.9*pow(l,1.12), ln=smoothstep(-aa,aa,h-s)*min(1.,h/(aa*.6+.0001)+.1);
-    vec2 dl=(vUv-uLens.xy)*vec2(1.04,1.); float ld=length(dl), edge=mix(-.25,.84,uPhoto), n=.014*sin(vUv.x*19.+.6)+.006*sin(vUv.x*47.+2.);
-    float ph=1.-smoothstep(edge-.13,edge+.10,vUv.y+n); float lens=(1.-smoothstep(.105,.12,ld))*uLens.z; ph*=1.-lens;
+    vec2 dl=(vUv-uLens.xy)*vec2(1.04,1.); float ld=length(dl), edge=uGo>.5?mix(.30,1.2,uPhoto):mix(-.25,.84,uPhoto), n=.014*sin(vUv.x*19.+.6)+.006*sin(vUv.x*47.+2.);
+    float ph=uGo>.5?(1.-smoothstep(.71,.94,vUv.y+n))*(1.-smoothstep(edge-.22,edge+.10,vUv.y)):1.-smoothstep(edge-.13,edge+.10,vUv.y+n); float lens=(1.-smoothstep(.105,.12,ld))*uLens.z; ph*=1.-lens;
     float ring=exp(-pow((length((vUv-.5)*vec2(6.25,-6.)-uWave.xy)-uWave.z)*2.2,2.))*uWave.w;
     vec3 ink=mix(${C.inkLo},mix(${C.inkHi},${C.inkTop},l),smoothstep(.03,.7,l));
     vec4 re=texture2D(uRel,vUv); vec3 nn=vec3(re.g*2.-1.,re.b*2.-1.,0.); float rim=re.a*pow(clamp(length(nn.xy),0.,1.),2.);
     vec3 pho=t.rgb*1.02+${C.rim}*rim*.10*smoothstep(.0,.6,nn.x+.25)+vec3(1.,.74,.36)*rim*ring*.16;
     float foot=1.-smoothstep(.84,.985,vUv.y), side=smoothstep(0.,.03,vUv.x)*smoothstep(1.,.97,vUv.x);
     float sweep=exp(-pow((vUv.y+n-edge)*13.,2.))*step(.02,uPhoto)*step(uPhoto,.98);
-    float pa=t.a*mix(ln,1.,ph)*foot*side; vec3 pc=mix(ink,pho,ph)+vec3(1.,.82,.5)*sweep*.55*ln;
+    float pa=t.a*mix(ln,1.,ph)*foot*side*(uGo>.5?smoothstep(.29,.55,uPhoto):1.); vec3 pc=mix(ink,pho,ph)+(uGo>.5?vec3(1.,.68,.30)*.5*ph*(1.-ph)*smoothstep(1.,.9,uPhoto):vec3(1.,.82,.5)*sweep*.55*ln);
     pc+=vec3(1.,.85,.55)*exp(-pow((ld-.115)*170.,2.))*uLens.z*.5;
-    float w=smoothstep(.12,.8,wP); if(uBloom>.5) pc*=(1.-ph)*mix(.3,.07,uPhoto)+sweep*.5;
-    vec3 c=mix(thr,pc*pa,w); ta=pa*w; if(ta<.004&&max(c.r,c.g)<.004) discard; gl_FragColor=vec4(c,ta); return;
+    if(uGo>.5) pc=mix(pc*mix(vec3(1.),vec3(1.02,.66,.30),smoothstep(1.,.86,uPhoto)),pc,ph); float w=uGo>.5?smoothstep(.70,.99,wP)*mix(1.,mix(.22,1.,ph),smoothstep(1.,.86,uPhoto)):smoothstep(.12,.8,wP); if(uBloom>.5) pc*=(1.-ph)*mix(.3,.07,uPhoto)+sweep*(uGo>.5?0.:.5);
+    vec3 c=mix(uGo>.5?thr*smoothstep(.97,.6,wP):thr,pc*pa,w); ta=pa*w; if(ta<.004&&max(c.r,c.g)<.004) discard; gl_FragColor=vec4(c,ta); return;
   }
   gl_FragColor=vec4(thr,0.);
 }`;
@@ -695,23 +695,28 @@ addEventListener('pointerdown', e => { if (still || e.target.closest?.('a')) ret
 
 /* ---------- a stop between two scenes finishes the move by itself; the visitor's own scrolling always wins ---------- */
 const REST = [[0, .1], [at(1) + .4, at(1) + 1.2], ...[2, 3, 4, 5, 6, 7].map(i => [at(i) + .36, at(i) + .88]), [at(8) + .36, at(8) + .69], [at(8) + 1.15, at(9) - 1.1], [at(9) + 1, 99]];
-const ends = 'onscrollend' in window; let glide = 0, soon = 0, dir = 1, edge = scrollY, fingers = 0, free = false, seen = vh;
+const ends = 'onscrollend' in window; let glide = 0, soon = 0, dir = 1, edge = scrollY, fingers = 0, free = false, seen = vh, wheelAt = -999;
 const later = ms => { clearTimeout(soon); soon = setTimeout(settle, ms); }, halt = () => { clearTimeout(soon); cancelAnimationFrame(glide); glide = 0; };
+const aim = y => { const i = REST.findIndex(z => y < z[0]); if (i < 1 || y < REST[i - 1][1] + .02 || y > REST[i][0] - .02) return -1; return Math.min((dir > 0 ? REST[i][0] + .04 : i > 1 ? REST[i - 1][1] - .1 : 0) * vh, document.documentElement.scrollHeight - innerHeight); };
 const settle = () => {
   if (still || free || glide || fingers || !root.classList.contains('gl')) return;
-  const y = scrollY / vh, i = REST.findIndex(z => y < z[0]); if (i < 1 || y < REST[i - 1][1] + .02 || y > REST[i][0] - .02) return;
-  const from = scrollY, to = Math.min((dir > 0 ? REST[i][0] + .04 : i > 1 ? REST[i - 1][1] - .1 : 0) * vh, document.documentElement.scrollHeight - innerHeight), d = to - from; if (Math.abs(d) < 2) return;
-  const ms = clamp(500 + 650 * Math.abs(d) / vh, 600, 1900), t0 = performance.now(); let set = from;
-  const step = t => { if (Math.abs(scrollY - set) > 4 || !root.classList.contains('gl')) { glide = 0; return later(300); } const k = clamp((t - t0) / ms); set = from + d * (k < .5 ? 2 * k * k : 1 - 2 * (1 - k) * (1 - k)); scrollTo({ top: set, behavior: 'instant' }); glide = k < 1 ? requestAnimationFrame(step) : 0; };
+  let to = aim(scrollY / vh), set = scrollY, pace = .9 * vh, tp = performance.now(); if (to < 0 || Math.abs(to - set) < 2) return;
+  const step = t => {
+    if (!root.classList.contains('gl')) return halt(); const dt = clamp((t - tp) / 1000, 0, .05), off = (scrollY - set) * dir; tp = Math.max(t, tp);
+    if (off < -4) { glide = 0; return later(300); }                                        // somebody else moved the page back
+    if (off > 4) { set = scrollY; if ((to - set) * dir < 2) { to = aim(set / vh); if (to < 0) { glide = 0; return; } } }   // the visitor pushes further: keep going from there
+    const left = Math.abs(to - set); pace += (clamp(left * 4.4, .1 * vh, 2.1 * vh) - pace) * (1 - Math.exp(-dt * 12)); const go = Math.min(left, pace * dt); set += go * dir;
+    scrollTo({ top: set, behavior: 'instant' }); glide = Math.abs(to - set) > .5 ? requestAnimationFrame(step) : 0;
+  };
   glide = requestAnimationFrame(step);
 };
-addEventListener('scroll', () => { const y = scrollY; if (glide) { edge = y; return; } if (dir > 0 ? y >= edge : y <= edge) edge = y; else if (Math.abs(y - edge) > vh * .015) { dir = -dir; edge = y; } clearTimeout(soon); if (!ends) later(200); }, { passive: true });
-if (ends) addEventListener('scrollend', () => { if (!glide) later(140); });
-addEventListener('wheel', e => { if (!e.ctrlKey) { halt(); later(400); } }, { passive: true });
+addEventListener('scroll', () => { const y = scrollY; if (glide) { edge = y; return; } if (dir > 0 ? y >= edge : y <= edge) edge = y; else if (Math.abs(y - edge) > vh * .015) { dir = -dir; edge = y; } if (performance.now() - wheelAt > 300) { clearTimeout(soon); if (!ends) later(110); } }, { passive: true });
+if (ends) addEventListener('scrollend', () => { if (!glide && performance.now() - wheelAt > 110) later(20); });
+addEventListener('wheel', e => { if (e.ctrlKey || !e.deltaY) return; wheelAt = performance.now(); if (glide && e.deltaY * dir > 0) return; halt(); later(110); }, { passive: true });
 addEventListener('keydown', () => { halt(); later(400); });
 addEventListener('mousedown', e => { if (e.clientX >= document.documentElement.clientWidth) halt(); });
 addEventListener('touchstart', e => { fingers = e.touches.length; halt(); }, { passive: true });
-for (const n of ['touchend', 'touchcancel']) addEventListener(n, e => { fingers = e.touches.length; if (!fingers) later(260); }, { passive: true });
+for (const n of ['touchend', 'touchcancel']) addEventListener(n, e => { fingers = e.touches.length; if (!fingers) later(70); }, { passive: true });
 addEventListener('resize', () => { if (vh !== seen) { seen = vh; halt(); later(400); } });
 
 /* ---------- each frame ---------- */
@@ -720,7 +725,7 @@ let Y = scrollY / vh, now = 0, last = performance.now(), intro = still ? 1 : 0, 
 const show = (o, v) => { o.visible = v > .004; const m = o.material.uniforms.uFade; m.value = clamp(v * 1.6); o.scale.setScalar(mix(.55, 1, ease(clamp(v)))); };
 const frame = t => {
   const t0 = performance.now(), dt0 = (t - last) / 1000, dt = Math.min(.1, dt0); last = t; if (dt <= 0) return; now += dt; frameNo++;
-  const goal = scrollY / vh, old = Y; if (still) { const k = K.reduce((b, k) => Math.abs(clamp(goal, k.a, k.l) - goal) < Math.abs(clamp(goal, b.a, b.l) - goal) ? k : b); Y = clamp(goal, k.a, k.l); } else Y += (goal - Y) * (1 - Math.exp(-dt * 6.5));
+  const goal = scrollY / vh, old = Y; if (still) { const k = K.reduce((b, k, i) => i === 1 ? b : Math.abs(clamp(goal, k.a, k.l) - goal) < Math.abs(clamp(goal, b.a, b.l) - goal) ? k : b); Y = clamp(goal, k.a, k.l); } else Y += (goal - Y) * (1 - Math.exp(-dt * 6.5));
   vel = mix(vel, (Y - old) / dt, 1 - Math.exp(-dt * 5)); intro = Math.min(1, intro + Math.min(.3, dt0) / 2.1); const I = intro;
   U.uT.value = still ? 4 : now;
 
@@ -737,10 +742,11 @@ const frame = t => {
   const pv = [0, 1, 2].map(j => mix(A.p[j], B.p[j], m)); threads.position.set(-pv[0], -pv[1], -pv[2]);
 
   U.uA.value = A.id; U.uB.value = B.id; U.uM.value = raw * raw * (3 - 2 * raw); U.uD.value = D; U.uAmp.value = (A.id === 0 || B.id === 0 ? .5 : .62) + clamp(Math.abs(vel) * .1, 0, .3);
-  U.uPhoto.value = f('ph'); U.uDeep.value = Y > .5 ? 1 : ease(clamp((I - .06) / .6)); const w1 = (A.id === 1 ? 1 - m : 0) + (B.id === 1 ? m : 0); U.uGain.value = (f('g') * (wide ? 1 : 1 - .3 * w1) + clamp(Math.abs(vel) * .05, 0, .2)) * (B.id === 8 ? 1 - .45 * Math.sin(Math.PI * raw) : 1); U.uHue.value = f('h'); U.uPx.value = 2.1 / H * (wide ? 1 : .9) * 2 * .5;
+  const go_ = i < 2; if (go_) { U.uA.value = 0; U.uB.value = 1; U.uM.value = clamp((Y - .35) * .92); } U.uGo.value = go_ ? 1 : 0;
+  U.uPhoto.value = go_ ? 1 - clamp((Y - .1) / .74) : f('ph'); U.uDeep.value = Y > .5 ? 1 : ease(clamp((I - .06) / .6)); const w1 = (A.id === 1 ? 1 - m : 0) + (B.id === 1 ? m : 0); U.uGain.value = (f('g') * (wide ? 1 : 1 - .3 * w1) + clamp(Math.abs(vel) * .05, 0, .2)) * (B.id === 8 ? 1 - .45 * Math.sin(Math.PI * raw) : 1); U.uHue.value = f('h'); U.uPx.value = 2.1 / H * (wide ? 1 : .9) * 2 * .5;
   U.uPay.value = A.id && Y > A.a - .3 ? mix(-.05, 1.25, clamp((Y - A.a + .1) / (A.l - A.a + .3))) : -1;
   const sd = wide ? mix(A.side, B.side, m) : 0; U.uShade.value.set(Math.min(1, Math.abs(sd)) * .82, (wide ? mix(A.low || 0, B.low || 0, m) * .0 : (A.id || B.id ? .9 : 0)), sd || 1);
-  threads.material.depthWrite = (A.id === 0 && (B.id === 0 || m < .25)) || (B.id === 0 && m > .75);
+  threads.material.depthWrite = (go_ && Y < .8) || (!go_ && A.id === 0 && B.id === 0) || (B.id === 0 && m > .75);
 
   /* the golden disc around the portrait */
   orbit.update(Y, I, dt, vel);
