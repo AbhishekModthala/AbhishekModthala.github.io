@@ -451,8 +451,8 @@ const K = [
   { a: at(6) + .3, l: at(6) + .88, id: 5, ph: 0, g: .72, h: .6, D: 13, ry: .38, rx: .1, p: [0, 0, 0], w: [.2, .14], n: [.1, .38], s: [1.05, .62], side: 1, low: 1, sky: [10, -8] },
   { a: at(7) + .3, l: at(7) + .88, id: 6, ph: 0, g: 1, h: .62, D: 14, ry: .16, rx: .14, p: [0, -.2, 0], w: [-.42, .06], n: [0, .36], s: [.98, .52], side: -1, sky: [-18, -4] },
   ...(TOOLS ? [{ a: at(8) + .3, l: at(8) + 1.2, id: 8, ph: 0, g: .3, h: .5, D: 14, ry: -.12, rx: .1, p: [0, 0, 0], w: [.1, .56], n: [0, .66], s: [1.15, .8], side: 0, sky: [12, 6] }] : []),
-  { a: at(8 + TOOLS) - .4, l: at(8 + TOOLS) + .4, id: 0, ph: 0, g: .55, h: .3, D: 14, ry: -.04, rx: 0, p: [-.42, -.1, .4], w: [.46, -.075], n: [.1, .32], s: [1, .62], side: 1, sky: [18, 0] },
-  { a: at(8 + TOOLS) + 1, l: 99, id: 0, ph: 1, g: .55, h: .3, D: 14, ry: -.1, rx: 0, p: [-.42, -.1, .4], w: [.46, -.075], n: [.1, .32], s: [1, .62], side: 1, sky: [18, 0] },
+  { a: at(8 + TOOLS) - .4, l: at(8 + TOOLS) + .4, id: 0, ph: 0, g: .55, h: .3, D: 14, ry: 0, rx: 0, p: [-.42, -.1, .4], w: [.46, -.075], n: [.1, .32], s: [1, .62], side: 1, sky: [18, 0] },
+  { a: at(8 + TOOLS) + 1, l: 99, id: 0, ph: 1, g: .55, h: .3, D: 14, ry: 0, rx: 0, p: [-.42, -.1, .4], w: [.46, -.075], n: [.1, .32], s: [1, .62], side: 1, sky: [18, 0] },
 ];
 
 /* ---------- a city at night built from the tools: fly through it, rise above it, and its lights are the portrait ---------- */
@@ -706,7 +706,8 @@ const frame = t => {
   const drift = mix(A.id ? hold * .7 : 0, B.id ? holdB * .7 : 0, m), spin = still ? 0 : Math.sin(now * .35) * .035;
   rig.position.set(ox, oy, 0); rig.scale.setScalar(sc);
   const face_ = Math.max(A.id === 0 ? 1 - m : 0, B.id === 0 ? m : 0), turn = mix(1, .28, face_);
-  rig.rotation.set(f('rx') - ptr.sy * .1 * turn, f('ry') + drift + spin + ptr.sx * .16 * turn, 0);
+  const last_ = i === K.length - 2 ? 1 : i === K.length - 3 ? face_ : 0, still_ = 1 - .75 * last_;
+  rig.rotation.set(f('rx') - ptr.sy * .1 * turn * still_ + Math.atan(oy / D) * last_, f('ry') + drift + (spin + ptr.sx * .16 * turn) * still_ - Math.atan(ox / D) * last_, -.052 * last_);
   const pv = [0, 1, 2].map(j => mix(A.p[j], B.p[j], m)); threads.position.set(-pv[0], -pv[1], -pv[2]);
 
   U.uA.value = A.id; U.uB.value = B.id; U.uM.value = raw * raw * (3 - 2 * raw); U.uD.value = D; U.uAmp.value = (A.id === 0 || B.id === 0 ? .5 : .62) + clamp(Math.abs(vel) * .1, 0, .3);
